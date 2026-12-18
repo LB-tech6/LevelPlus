@@ -1,5 +1,5 @@
 // Saved Level Reorder
-// Adds an "Edit" button to the Saved Levels screen. In edit mode every level
+// Adds a round pen button to the Saved Levels screen. In edit mode every level
 // gets a drag handle (where the View button was). Drag the handle to move the
 // level; touches anywhere else still scroll the list as normal.
 //
@@ -191,6 +191,13 @@ public:
     float m_cellStartY = 0.f;   // cell y when the drag started
     int m_oldZ = 0;
 
+    int m_oldIdx = 0;           // where the dragged level started on this page
+    int m_targetIdx = 0;        // where it would land if you let go now
+    float m_rowH = 0.f;         // height of one row
+    std::unordered_map<LevelCell*, float> m_baseY; // resting y of the other cells
+
+    static constexpr int DODGE_TAG = 7701;
+
     static DragController* create(LevelBrowserLayer* browser) {
         auto ret = new DragController();
         if (ret->init(browser)) {
@@ -215,6 +222,8 @@ public:
         CCTouchDispatcher::get()->addTargetedDelegate(this, -129, true);
     }
 
+    CCArray* entries() { return m_browser->m_list->m_listView->m_entries; }
+
     bool touchInsideList(TableView* tv, CCPoint world) {
         auto bottomLeft = tv->convertToWorldSpace({ 0.f, 0.f });
         auto topRight = tv->convertToWorldSpace(tv->getContentSize());
@@ -238,8 +247,7 @@ public:
 
             auto local = handle->getParent()->convertToNodeSpace(world);
             if (handle->boundingBox().containsPoint(local)) {
-                startDrag(cell, world);
-                return true; // claim the touch
+                return startDrag(cell, world); // true = claim the touch
             }
         }
         return false; // not on a handle: let the list scroll normally
@@ -253,7 +261,14 @@ public:
     void ccTouchEnded(CCTouch*, CCEvent*) override { drop(); }
     void ccTouchCancelled(CCTouch*, CCEvent*) override { drop(); }
 
-    void startDrag(LevelCell* cell, CCPoint world) {
+    bool startDrag(LevelCell* cell, CCPoint world) {
+        auto idx = entries()->indexOfObject(cell->m_level);
+        if (idx == CC_INVALID_INDEX) return false;
+
+        auto listView = m_browser->m_list->m_listView;
+        m_rowH = listView->m_itemSeparation > 0.f ? listView->m_itemSeparation : cell->m_height;
+        m_oldIdx = m_targetIdx = static_cast<int>(idx);
+
         m_dragCell = cell;
         m_touchWorld = world;
         auto content = cell->getParent();
@@ -261,6 +276,46 @@ public:
         m_cellStartY = cell->getPositionY();
         m_oldZ = cell->getZOrder();
         content->reorderChild(cell, 1000); // draw on top of the other cells
+
+        m_baseY.clear();
+        rememberCells();
+        return true;
+    }
+
+    // Store the resting position of every visible cell (except the dragged one).
+    // Called again while dragging in case the list creates new cells as it scrolls.
+    void rememberCells() {
+        auto tv = getTable(m_browser);
+        if (!tv) return;
+        for (auto node : CCArrayExt<CCNode*>(tv->m_cellArray)) {
+            auto cell = typeinfo_cast<LevelCell*>(node);
+            if (!cell || cell == m_dragCell || m_baseY.contains(cell)) continue;
+            m_baseY[cell] = cell->getPositionY();
+        }
+    }
+
+    int computeTarget() {
+        int shift = static_cast<int>(std::round((m_dragCell->getPositionY() - m_cellStartY) / m_rowH));
+        return std::clamp(m_oldIdx - shift, 0, static_cast<int>(entries()->count()) - 1);
+    }
+
+    // Slide the other cells out of the way so the gap shows where the level will land.
+    void updateDodge() {
+        rememberCells();
+        for (auto& [cell, baseY] : m_baseY) {
+            auto idx = static_cast<int>(entries()->indexOfObject(cell->m_level));
+            float offset = 0.f;
+            if (m_oldIdx < idx && idx <= m_targetIdx) offset = m_rowH;        // move up one row
+            else if (m_targetIdx <= idx && idx < m_oldIdx) offset = -m_rowH;  // move down one row
+            slideTo(cell, baseY + offset);
+        }
+    }
+
+    void slideTo(CCNode* cell, float y) {
+        cell->stopActionByTag(DODGE_TAG);
+        auto action = CCEaseOut::create(CCMoveTo::create(0.15f, { cell->getPositionX(), y }), 2.f);
+        action->setTag(DODGE_TAG);
+        cell->runAction(action);
     }
 
     void followFinger() {
@@ -268,6 +323,12 @@ public:
         auto content = m_dragCell->getParent();
         float y = content->convertToNodeSpace(m_touchWorld).y;
         m_dragCell->setPositionY(m_cellStartY + (y - m_touchStartY));
+
+        int target = computeTarget();
+        if (target != m_targetIdx) {
+            m_targetIdx = target;
+            updateDodge();
+        }
     }
 
     // Runs every frame: scroll the list when you hold the cell near the top/bottom edge.
@@ -299,29 +360,23 @@ public:
         m_dragCell = nullptr;
         if (!cell) return;
 
-        auto listView = m_browser->m_list->m_listView;
-        auto entries = listView->m_entries; // levels on this page, in order
-        auto oldIdx = entries->indexOfObject(cell->m_level);
-        if (oldIdx == CC_INVALID_INDEX) return;
-
-        // How many rows did we move? (up = positive y = smaller index)
-        float rowH = listView->m_itemSeparation > 0.f ? listView->m_itemSeparation : cell->m_height;
-        int shift = static_cast<int>(std::round((cell->getPositionY() - m_cellStartY) / rowH));
-        int newIdx = std::clamp(static_cast<int>(oldIdx) - shift, 0, static_cast<int>(entries->count()) - 1);
-
-        if (newIdx == static_cast<int>(oldIdx)) {
-            // Dropped back in place: snap back.
-            cell->setPositionY(m_cellStartY);
+        int newIdx = m_targetIdx;
+        if (newIdx == m_oldIdx) {
+            // Dropped back in place: slide everything back.
+            slideTo(cell, m_cellStartY);
             cell->getParent()->reorderChild(cell, m_oldZ);
+            for (auto& [other, baseY] : m_baseY) slideTo(other, baseY);
+            m_baseY.clear();
             return;
         }
+        m_baseY.clear();
 
-        auto target = static_cast<GJGameLevel*>(entries->objectAtIndex(newIdx));
+        auto target = static_cast<GJGameLevel*>(entries()->objectAtIndex(newIdx));
         moveSavedLevel(
             m_browser->m_searchObject->m_folder,
             cell->m_level->m_levelID.value(),
             target->m_levelID.value(),
-            newIdx > static_cast<int>(oldIdx)
+            newIdx > m_oldIdx
         );
         reloadKeepingScroll(m_browser);
     }
@@ -332,10 +387,6 @@ public:
 // ---------------------------------------------------------------------------
 
 class $modify(ReorderBrowser, LevelBrowserLayer) {
-    struct Fields {
-        ButtonSprite* m_editSprite = nullptr;
-    };
-
     bool init(GJSearchObject* searchObject) {
         s_editMode = false;
         if (!LevelBrowserLayer::init(searchObject)) return false;
@@ -343,16 +394,25 @@ class $modify(ReorderBrowser, LevelBrowserLayer) {
 
         auto winSize = CCDirector::get()->getWinSize();
 
+        // Round pen button, bottom-right, just above the book button.
         auto menu = CCMenu::create();
-        menu->setPosition({ 26.f, winSize.height / 2.f }); // left side, under the + button
+        menu->setPosition({ winSize.width - 25.f, 121.f });
         menu->setID("reorder-menu"_spr);
         this->addChild(menu, 10);
 
-        auto sprite = ButtonSprite::create("Edit", "goldFont.fnt", "GJ_button_01.png", 0.6f);
-        auto button = CCMenuItemSpriteExtra::create(sprite, this, menu_selector(ReorderBrowser::onEditToggle));
-        button->setID("edit-button"_spr);
-        menu->addChild(button);
-        m_fields->m_editSprite = sprite;
+        // Two looks for the same button: green = off, cyan = editing.
+        // CCMenuItemToggler swaps between them each time it's pressed.
+        auto makeSprite = [](CircleBaseColor color) {
+            auto spr = CircleButtonSprite::createWithSprite("pen.png"_spr, 1.f, color);
+            spr->setScale(34.f / spr->getContentWidth()); // same size as the book button
+            return spr;
+        };
+        auto toggler = CCMenuItemToggler::create(
+            makeSprite(CircleBaseColor::Green), makeSprite(CircleBaseColor::Cyan),
+            this, menu_selector(ReorderBrowser::onEditToggle)
+        );
+        toggler->setID("edit-button"_spr);
+        menu->addChild(toggler);
 
         this->addChild(DragController::create(this), 100);
         return true;
@@ -360,7 +420,6 @@ class $modify(ReorderBrowser, LevelBrowserLayer) {
 
     void onEditToggle(CCObject*) {
         s_editMode = !s_editMode;
-        m_fields->m_editSprite->updateBGImage(s_editMode ? "GJ_button_02.png" : "GJ_button_01.png");
         reloadKeepingScroll(this); // rebuild cells with/without handles
     }
 
