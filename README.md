@@ -1,0 +1,18 @@
+# Saved Level Reorder
+
+Adds an **Edit** button to the Saved Levels screen. In edit mode each level gets a ≡ handle;
+drag it to move the level. Touching anywhere else scrolls as normal.
+
+## Building (no PC toolchain needed)
+1. Make a new GitHub repo and upload everything in this folder (including `.github`).
+2. Go to the repo's **Actions** tab → the "Build Geode Mod" run starts on push.
+3. When it finishes, download the **Build Output** artifact → it contains `lusca.saved-level-reorder.geode`.
+4. Put that file in your Geode mods folder (or install it from the Geode menu) and restart GD.
+
+If a build fails, the error is in the Actions log for that platform.
+
+## Limits (v1)
+- Moves only within the current page. To move a level to another page, drag it to the top/bottom
+  of the page, flip page, repeat.
+- Order is saved separately for each folder (and for "all levels").
+- Newly saved levels appear at the top.
