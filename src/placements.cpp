@@ -1,5 +1,5 @@
 // AREDL placements
-// Shows a level's AREDL position on its level cell, like "#409 AREDL".
+// Shows a level's AREDL position on its level cell ("#409 AREDL") and inside the level page.
 // Classic levels use the AREDL list, platformer levels use the AREDL platformer list (AREPL).
 //
 // How it works:
@@ -14,8 +14,10 @@
 
 #include <Geode/Geode.hpp>
 #include <Geode/modify/LevelCell.hpp>
+#include <Geode/modify/LevelInfoLayer.hpp>
 #include <Geode/utils/web.hpp>
 
+#include <functional>
 #include <unordered_map>
 
 using namespace geode::prelude;
@@ -31,7 +33,8 @@ namespace {
     TaskHolder<web::WebResponse> s_classicTask;
     TaskHolder<web::WebResponse> s_platformerTask;
 
-    std::vector<WeakRef<LevelCell>> s_waiting; // cells shown before the lists arrived
+    // Things shown before the lists arrived; each one adds its label once they do.
+    std::vector<std::function<void()>> s_waiting;
 
     bool listsReady() { return s_finished >= 2; }
 
@@ -61,11 +64,7 @@ namespace {
         s_finished++;
         if (!listsReady()) return;
 
-        // Label every cell that was waiting and still exists.
-        for (auto& weak : s_waiting) {
-            auto ref = weak.lock();
-            if (auto cell = ref.data()) addLabel(cell);
-        }
+        for (auto& callback : s_waiting) callback();
         s_waiting.clear();
     }
 
@@ -89,21 +88,39 @@ namespace {
         );
     }
 
+    // Positions for a level, or nullptr if it isn't on the list.
+    std::vector<int> const* findPositions(GJGameLevel* level) {
+        auto& list = level->isPlatformer() ? s_platformer : s_classic;
+        auto it = list.find(level->m_levelID.value());
+        return it == list.end() ? nullptr : &it->second;
+    }
+
+    // Runs `fn` now if the lists are loaded, otherwise when they arrive
+    // (only if `node` still exists by then).
+    template <class T>
+    void whenReady(T* node, std::function<void(T*)> fn) {
+        startLoading();
+        if (listsReady()) return fn(node);
+        s_waiting.push_back([weak = WeakRef<T>(node), fn]() {
+            auto ref = weak.lock();
+            if (auto n = ref.data()) fn(n);
+        });
+    }
+
     void addLabel(LevelCell* cell) {
         auto level = cell->m_level;
         if (!level || level->m_levelType == GJLevelType::Editor) return;
         if (cell->m_mainLayer->getChildByID("placement-label"_spr)) return;
 
         bool platformer = level->isPlatformer();
-        auto& list = platformer ? s_platformer : s_classic;
-        auto it = list.find(level->m_levelID.value());
-        if (it == list.end()) return;
+        auto positions = findPositions(level);
+        if (!positions) return;
 
         // "#12 AREDL" or "#12/#40 AREDL" for levels with a 2-player version too
         std::string text;
-        for (size_t i = 0; i < it->second.size(); i++) {
+        for (size_t i = 0; i < positions->size(); i++) {
             if (i) text += '/';
-            text += "#" + std::to_string(it->second[i]);
+            text += "#" + std::to_string((*positions)[i]);
         }
         text += platformer ? " AREPL" : " AREDL";
 
@@ -128,8 +145,59 @@ class $modify(PlacementLevelCell, LevelCell) {
         LevelCell::loadFromLevel(level);
         if (!Mod::get()->getSettingValue<bool>("show-placements")) return;
 
-        startLoading();
-        if (listsReady()) addLabel(this);
-        else s_waiting.emplace_back(this);
+        whenReady<LevelCell>(this, [](LevelCell* cell) { addLabel(cell); });
+    }
+};
+
+// ---------------------------------------------------------------------------
+// Inside the level (the page you get after pressing View):
+// a demon icon with "#409" next to it, and "AREDL"/"AREPL" underneath,
+// on the left of the difficulty face (same spot GDUtils uses).
+// ---------------------------------------------------------------------------
+
+class $modify(PlacementLevelInfoLayer, LevelInfoLayer) {
+    static float scaleFor(int position) {
+        if (position < 10) return 0.5f;
+        if (position < 100) return 0.4f;
+        if (position < 1000) return 0.3f;
+        return 0.2f;
+    }
+
+    bool init(GJGameLevel* level, bool challenge) {
+        if (!LevelInfoLayer::init(level, challenge)) return false;
+        if (!Mod::get()->getSettingValue<bool>("show-placements")) return true;
+        if (level->m_demon.value() <= 0) return true;
+
+        whenReady<LevelInfoLayer>(this, [](LevelInfoLayer* layer) {
+            auto level = layer->m_level;
+            if (!level || layer->getChildByID("placement-pos"_spr)) return;
+            auto positions = findPositions(level);
+            if (!positions || positions->empty()) return;
+
+            int position = positions->front();
+            auto winSize = CCDirector::get()->getWinSize();
+            float y = level->m_coins > 0 ? winSize.height / 2.f : winSize.height / 2.f + 18.f;
+
+            auto icon = CCSprite::createWithSpriteFrameName("diffIcon_06_btn_001.png");
+            if (icon) {
+                icon->setPosition({ winSize.width / 2.f - 85.f, y });
+                icon->setScale(0.5f);
+                icon->setID("placement-icon"_spr);
+                layer->addChild(icon);
+            }
+
+            auto label = CCLabelBMFont::create(("#" + std::to_string(position)).c_str(), "bigFont.fnt");
+            label->setPosition({ winSize.width / 2.f - 107.f, y });
+            label->setScale(scaleFor(position));
+            label->setID("placement-pos"_spr);
+            layer->addChild(label);
+
+            auto listName = CCLabelBMFont::create(level->isPlatformer() ? "AREPL" : "AREDL", "goldFont.fnt");
+            listName->setPosition({ winSize.width / 2.f - 96.f, y - 12.f });
+            listName->setScale(0.3f);
+            listName->setID("placement-list"_spr);
+            layer->addChild(listName);
+        });
+        return true;
     }
 };
