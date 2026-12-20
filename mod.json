@@ -6,14 +6,22 @@
         "android": "2.2091",
         "ios": "2.2091"
     },
-    "version": "v1.1.0",
+    "version": "v1.2.0",
     "id": "lusca.saved-level-reorder",
     "name": "Saved Level Reorder",
     "developer": "Lusca",
-    "description": "Drag to reorder your saved levels.",
+    "description": "Reorder saved levels and show AREDL placements.",
     "resources": {
         "sprites": [
             "resources/*.png"
         ]
+    },
+    "settings": {
+        "show-placements": {
+            "name": "Show AREDL Placements",
+            "description": "Show AREDL (classic) and AREPL (platformer) positions on level cells.",
+            "type": "bool",
+            "default": true
+        }
     }
 }

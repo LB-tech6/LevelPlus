@@ -1,6 +1,6 @@
 # Saved Level Reorder
 
-Adds an **Edit** button to the Saved Levels screen. In edit mode each level gets a ≡ handle;
+Adds a round pen button (bottom-right, above the book) to the Saved Levels screen. In edit mode each level gets a ≡ handle;
 drag it to move the level. Touching anywhere else scrolls as normal.
 
 ## Building (no PC toolchain needed)
@@ -16,3 +16,10 @@ If a build fails, the error is in the Actions log for that platform.
   of the page, flip page, repeat.
 - Order is saved separately for each folder (and for "all levels").
 - Newly saved levels appear at the top.
+
+## AREDL placements (v1.2.0)
+Level cells show the level's position on the AREDL ("#409 AREDL") or, for platformers,
+the AREDL platformer list ("#3 AREPL"). Data comes from api.aredl.net and is downloaded once per session.
+Turn it off in the mod's settings. Uninstall Integrated Demonlist to avoid two labels.
+
+Label style based on Integrated Demonlist by hiimjasmine00 (MIT).

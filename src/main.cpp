@@ -83,7 +83,7 @@ static CCArray* applyOrder(CCArray* levels, int folder) {
 // Hook 1: make the game receive saved levels in our order
 // ---------------------------------------------------------------------------
 
-class $modify(GameLevelManager) {
+class $modify(ReorderGameLevelManager, GameLevelManager) {
     CCArray* getSavedLevels(bool favorite, int folder) {
         return applyOrder(GameLevelManager::getSavedLevels(favorite, folder), folder);
     }
@@ -161,7 +161,7 @@ static CCNode* makeHandle() {
 // Hook 2: add the handle to each level cell while in edit mode
 // ---------------------------------------------------------------------------
 
-class $modify(LevelCell) {
+class $modify(ReorderLevelCell, LevelCell) {
     void loadFromLevel(GJGameLevel* level) {
         LevelCell::loadFromLevel(level);
         if (!s_editMode) return;
