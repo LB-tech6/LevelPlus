@@ -6,9 +6,9 @@
         "android": "2.2091",
         "ios": "2.2091"
     },
-    "version": "v1.4.0",
+    "version": "v1.4.1",
     "id": "lusca.saved-level-reorder",
-    "name": "Saved Level Reorder",
+    "name": "Level Plus",
     "developer": "Lusca",
     "description": "Reorder saved levels, AREDL placements and level thumbnails.",
     "resources": {

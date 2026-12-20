@@ -1,4 +1,4 @@
-# Saved Level Reorder
+# Level Plus
 
 Adds a round pen button (bottom-right, above the book) to the Saved Levels screen. In edit mode each level gets a ≡ handle;
 drag it to move the level. Touching anywhere else scrolls as normal.
