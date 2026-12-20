@@ -23,3 +23,8 @@ the AREDL platformer list ("#3 AREPL"). Data comes from api.aredl.net and is dow
 Turn it off in the mod's settings. Uninstall Integrated Demonlist to avoid two labels.
 
 Label style based on Integrated Demonlist by hiimjasmine00 (MIT).
+
+## Level thumbnails (v1.4.0)
+Level cells show the level's screenshot from the Level Thumbnails server
+(levelthumbs.prevter.me, by cdc and prevter). Needs ImagePlus to decode WebP.
+Turn it off in the mod's settings. Disable the Level Thumbnails mod if you have it, to avoid doubling up.

@@ -6,11 +6,11 @@
         "android": "2.2091",
         "ios": "2.2091"
     },
-    "version": "v1.3.0",
+    "version": "v1.4.0",
     "id": "lusca.saved-level-reorder",
     "name": "Saved Level Reorder",
     "developer": "Lusca",
-    "description": "Reorder saved levels and show AREDL placements.",
+    "description": "Reorder saved levels, AREDL placements and level thumbnails.",
     "resources": {
         "sprites": [
             "resources/*.png"
@@ -22,6 +22,15 @@
             "description": "Show AREDL (classic) and AREPL (platformer) positions on level cells.",
             "type": "bool",
             "default": true
+        },
+        "show-thumbnails": {
+            "name": "Show Level Thumbnails",
+            "description": "Show level screenshots behind level cells, from the Level Thumbnails server (levelthumbs.prevter.me).",
+            "type": "bool",
+            "default": true
         }
+    },
+    "dependencies": {
+        "prevter.imageplus": ">=1.2.0"
     }
 }
