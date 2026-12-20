@@ -131,6 +131,8 @@ namespace {
         label->setScale(cell->m_compactView ? 0.45f : 0.6f);
         if (daily) {
             label->setOpacity(152);
+        } else if (Mod::get()->getSettingValue<bool>("show-thumbnails")) {
+            label->setOpacity(200); // white, so it shows on top of thumbnails
         } else {
             label->setColor({ 51, 51, 51 });
             label->setOpacity(200);
