@@ -107,7 +107,7 @@ namespace {
         // Stencil: a slanted rectangle starting at startX.
         auto stencil = CCLayerColor::create({ 255, 255, 255, 255 }, w, h);
         stencil->setPosition({ startX, 0.f });
-        stencil->setSkewX(-15.f);
+        stencil->setSkewX(15.f);
         auto clip = CCClippingNode::create(stencil);
         clip->setContentSize({ w, h });
         clip->setID("thumbnail"_spr);
