@@ -6,7 +6,7 @@
         "android": "2.2091",
         "ios": "2.2091"
     },
-    "version": "v1.4.1",
+    "version": "v1.5.0",
     "id": "lusca.saved-level-reorder",
     "name": "Level Plus",
     "developer": "Lusca",
@@ -26,6 +26,12 @@
         "show-thumbnails": {
             "name": "Show Level Thumbnails",
             "description": "Show level screenshots behind level cells, from the Level Thumbnails server (levelthumbs.prevter.me).",
+            "type": "bool",
+            "default": true
+        },
+        "thumbnail-background": {
+            "name": "Thumbnail Level Background",
+            "description": "Use the level's thumbnail as the background of the level page.",
             "type": "bool",
             "default": true
         }
