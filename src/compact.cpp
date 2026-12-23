@@ -52,6 +52,19 @@ namespace {
         return type == BoomListType::MapPack || type == BoomListType::LevelList;
     }
 
+    // Shrinks things that sit on the row itself instead of in its main layer
+    // (GD puts the map pack difficulty face there).
+    void shrinkLooseNodes(TableViewCell* cell, CCNode* parent, float scale) {
+        if (!parent) return;
+        for (auto node : CCArrayExt<CCNode*>(parent->getChildren())) {
+            if (node == cell->m_mainLayer || node == cell->m_backgroundLayer || node == cell->m_deleteMenu) continue;
+            if (node->getUserFlag("shrunk"_spr)) continue; // don't shrink it twice
+            node->setUserFlag("shrunk"_spr);
+            node->setPosition(node->getPosition() * scale);
+            node->setScale(node->getScale() * scale);
+        }
+    }
+
     // Shrinks everything in a row. The left side stays on the left, and buttons on
     // the right (View) are moved so they still end up at the right edge.
     void shrinkRow(TableViewCell* cell, float scale) {
@@ -70,6 +83,8 @@ namespace {
 
         layer->setAnchorPoint({ 0.f, 0.f });
         layer->setScale(scale);
+        shrinkLooseNodes(cell, cell, scale);
+        shrinkLooseNodes(cell, cell->m_backgroundLayer, scale);
         if (cell->m_backgroundLayer) cell->m_backgroundLayer->setContentSize({ width, cell->m_height });
     }
 
@@ -202,6 +217,11 @@ class $modify(CompactMapPackCell, MapPackCell) {
         float m_scale = 1.f;
     };
 
+    // Run after other mods, so anything they add to the row gets shrunk too.
+    static void onModify(auto& self) {
+        (void)self.setHookPriority("MapPackCell::loadFromMapPack", Priority::VeryLatePost);
+    }
+
     void loadFromMapPack(GJMapPack* pack) {
         if (s_rowScale < 1.f) m_fields->m_scale = s_rowScale;
         loadShrunk(this, m_fields->m_scale, [&] { MapPackCell::loadFromMapPack(pack); });
@@ -212,6 +232,11 @@ class $modify(CompactLevelListCell, LevelListCell) {
     struct Fields {
         float m_scale = 1.f;
     };
+
+    // Run after other mods, so anything they add to the row gets shrunk too.
+    static void onModify(auto& self) {
+        (void)self.setHookPriority("LevelListCell::loadFromList", Priority::VeryLatePost);
+    }
 
     void loadFromList(GJLevelList* list) {
         if (s_rowScale < 1.f) m_fields->m_scale = s_rowScale;
@@ -259,10 +284,35 @@ class $modify(CompactBrowser, LevelBrowserLayer) {
             this->addChild(own, 10);
         }
 
+        this->clearSpaceFor(button);
+
         m_fields->m_icon = icon;
         m_fields->m_shownCompact = compactOn();
         this->updateCompactIcon();
         return true;
+    }
+
+    // Moves up any button that our button would overlap (the heart on Saved Levels).
+    void clearSpaceFor(CCMenuItemSpriteExtra* ours) {
+        auto worldRect = [](CCNode* node) {
+            auto box = node->boundingBox();
+            auto parent = node->getParent();
+            auto low = parent->convertToWorldSpace(box.origin);
+            auto high = parent->convertToWorldSpace(box.origin + box.size);
+            return CCRect{ low.x, low.y, high.x - low.x, high.y - low.y };
+        };
+        auto mine = worldRect(ours);
+
+        for (auto child : CCArrayExt<CCNode*>(this->getChildren())) {
+            auto menu = typeinfo_cast<CCMenu*>(child);
+            if (!menu || menu == ours->getParent()) continue;
+            for (auto item : CCArrayExt<CCNode*>(menu->getChildren())) {
+                if (!item->isVisible()) continue;
+                auto rect = worldRect(item);
+                if (!rect.intersectsRect(mine)) continue;
+                item->setPositionY(item->getPositionY() + mine.getMaxY() + 4.f - rect.getMinY());
+            }
+        }
     }
 
     // Bright = small rows on, dark = off.
