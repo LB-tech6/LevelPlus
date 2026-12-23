@@ -28,3 +28,10 @@ Label style based on Integrated Demonlist by hiimjasmine00 (MIT).
 Level cells show the level's screenshot from the Level Thumbnails server
 (levelthumbs.prevter.me, by cdc and prevter). Needs ImagePlus to decode WebP.
 Turn it off in the mod's settings. Disable the Level Thumbnails mod if you have it, to avoid doubling up.
+
+## Compact lists (v1.6.0)
+Level, map pack and list rows are smaller, so more fit on screen. The AA button in the bottom-left
+of a level list switches between small and big rows (bright = small). It's also in the mod's settings.
+Disable the Compact Lists mod if you have it: while it's on, Level Plus leaves this feature off.
+
+Based on the idea of Compact Lists by Cvolton (separate implementation).

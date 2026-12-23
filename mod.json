@@ -6,11 +6,11 @@
         "android": "2.2091",
         "ios": "2.2091"
     },
-    "version": "v1.5.2",
+    "version": "v1.6.0",
     "id": "lusca.saved-level-reorder",
     "name": "Level Plus",
     "developer": "Lusca",
-    "description": "Reorder saved levels, AREDL placements and level thumbnails.",
+    "description": "Reorder saved levels, AREDL placements, level thumbnails and compact lists.",
     "resources": {
         "sprites": [
             "resources/*.png"
@@ -32,6 +32,12 @@
         "thumbnail-background": {
             "name": "Thumbnail Level Background",
             "description": "Use the level's thumbnail as the background of the level page.",
+            "type": "bool",
+            "default": true
+        },
+        "compact-lists": {
+            "name": "Compact Lists",
+            "description": "Make level, map pack and list rows smaller. You can also switch this with the AA button in the bottom-left of a level list.",
             "type": "bool",
             "default": true
         }
