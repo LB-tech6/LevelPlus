@@ -35,3 +35,8 @@ of a level list switches between small and big rows (bright = small). It's also 
 Disable the Compact Lists mod if you have it: while it's on, Level Plus leaves this feature off.
 
 Based on the idea of Compact Lists by Cvolton (separate implementation).
+
+## Steam avatar (v1.7.0)
+The profile button on the main menu shows your current Steam profile picture (Windows only, Steam has to be
+running). Your Steam ID is read from this PC and used to look up your public profile on steamcommunity.com.
+Turn it off in the mod's settings.
