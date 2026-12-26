@@ -6,11 +6,11 @@
         "android": "2.2091",
         "ios": "2.2091"
     },
-    "version": "v1.6.1",
+    "version": "v1.7.0",
     "id": "lusca.saved-level-reorder",
     "name": "Level Plus",
     "developer": "Lusca",
-    "description": "Reorder saved levels, AREDL placements, level thumbnails and compact lists.",
+    "description": "Reorder saved levels, AREDL placements, level thumbnails, compact lists and your Steam avatar on the main menu.",
     "resources": {
         "sprites": [
             "resources/*.png"
@@ -38,6 +38,12 @@
         "compact-lists": {
             "name": "Compact Lists",
             "description": "Make level, map pack and list rows smaller. You can also switch this with the AA button in the bottom-left of a level list.",
+            "type": "bool",
+            "default": true
+        },
+        "steam-avatar": {
+            "name": "Steam Avatar",
+            "description": "Show your Steam profile picture in the profile button on the main menu (Windows only).",
             "type": "bool",
             "default": true
         }
