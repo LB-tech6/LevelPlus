@@ -40,3 +40,7 @@ Based on the idea of Compact Lists by Cvolton (separate implementation).
 The profile button on the main menu shows your current Steam profile picture (Windows only, Steam has to be
 running). Your Steam ID is read from this PC and used to look up your public profile on steamcommunity.com.
 Turn it off in the mod's settings.
+
+## Thumbnail fixes (v1.7.1)
+If the thumbnail server has a problem, levels are now tried again instead of staying blank until GD restarts, and
+the level page falls back to the small image. The reason for a failed download is written to the Geode log.
