@@ -13,6 +13,7 @@
 #include <Geode/modify/LevelInfoLayer.hpp>
 #include <Geode/utils/web.hpp>
 
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <unordered_map>
@@ -22,12 +23,16 @@ using namespace geode::prelude;
 
 namespace {
     constexpr const char* API = "https://levelthumbs.prevter.me";
+    using Clock = std::chrono::steady_clock;
+    constexpr auto RETRY_DELAY = std::chrono::seconds(5);
 
     // Everything is keyed by "levelID/quality", e.g. "128/small".
     std::unordered_map<std::string, Ref<CCTexture2D>> s_textures;  // downloaded
-    std::unordered_set<std::string> s_missing;                      // no thumbnail
+    std::unordered_set<std::string> s_missing;                      // the server said 404: no thumbnail
+    std::unordered_map<std::string, Clock::time_point> s_failed;    // didn't load, can be tried again
     std::unordered_map<std::string, std::vector<std::function<void(CCTexture2D*)>>> s_waiting;
     // One holder per download; kept alive so the download isn't cancelled.
+    // A key is downloading right now if it's in s_waiting.
     std::unordered_map<std::string, std::unique_ptr<TaskHolder<web::WebResponse>>> s_tasks;
 
     CCTexture2D* decode(web::WebResponse const& res) {
@@ -50,27 +55,54 @@ namespace {
     }
 
     // Calls `done` with the texture once it's available (straight away if cached).
-    // Never calls it if the level has no thumbnail.
+    // If the level has no thumbnail, `done` is never called.
+    // If the download fails for another reason (server down, no internet...), a medium
+    // image falls back to the small one, and the level is tried again next time it's shown.
     void getThumbnail(int levelID, std::string const& quality, std::function<void(CCTexture2D*)> done) {
         auto key = fmt::format("{}/{}", levelID, quality);
         if (auto it = s_textures.find(key); it != s_textures.end()) return done(it->second);
         if (s_missing.contains(key)) return;
 
+        bool downloading = s_waiting.contains(key);
+        if (!downloading) {
+            // Failed a moment ago: don't spam the server.
+            if (auto it = s_failed.find(key); it != s_failed.end() && Clock::now() - it->second < RETRY_DELAY) {
+                if (quality == "medium") getThumbnail(levelID, "small", std::move(done));
+                return;
+            }
+        }
         s_waiting[key].push_back(std::move(done));
-        if (s_tasks.contains(key)) return; // already downloading
+        if (downloading) return;
 
         auto& task = s_tasks[key];
-        task = std::make_unique<TaskHolder<web::WebResponse>>();
+        if (!task) task = std::make_unique<TaskHolder<web::WebResponse>>();
         task->spawn(
-            web::WebRequest().get(fmt::format("{}/thumbnail/{}", API, key)),
-            [key](web::WebResponse res) {
-                auto texture = decode(res);
-                if (texture) s_textures[key] = texture;
-                else s_missing.insert(key); // 404 = no thumbnail, or couldn't decode
-
+            web::WebRequest()
+                .userAgent(fmt::format("LevelPlus/{}", Mod::get()->getVersion().toNonVString()))
+                // Without a limit, a stuck download would block this level until GD restarts.
+                .timeout(asp::Duration::fromSecs(20))
+                .get(fmt::format("{}/thumbnail/{}", API, key)),
+            [key, levelID, quality](web::WebResponse res) {
                 auto callbacks = std::move(s_waiting[key]);
                 s_waiting.erase(key);
-                if (texture) for (auto& cb : callbacks) cb(texture);
+
+                if (auto texture = decode(res)) {
+                    s_textures[key] = texture;
+                    s_failed.erase(key);
+                    for (auto& cb : callbacks) cb(texture);
+                    return;
+                }
+                if (res.code() == 404) {
+                    s_missing.insert(key);
+                    return;
+                }
+
+                if (res.ok()) log::warn("Thumbnail {} downloaded but couldn't be decoded (is ImagePlus on?)", key);
+                else log::warn("Thumbnail {} failed: code {}, {}", key, res.code(), res.errorMessage());
+                s_failed[key] = Clock::now();
+                if (quality == "medium") {
+                    for (auto& cb : callbacks) getThumbnail(levelID, "small", std::move(cb));
+                }
             }
         );
     }
